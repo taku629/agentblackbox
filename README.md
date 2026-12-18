@@ -4,10 +4,11 @@
 Record every LLM call, every tool call, every error.
 Replay the full run later — locally, no account.
 
+[日本語](README.ja.md) · [15-second recorded offline demo](docs/demo/offline-replay.gif) · [Run it yourself](examples/reviewer_demo.py)
+
 [![PyPI](https://img.shields.io/pypi/v/agentblackbox)](https://pypi.org/project/agentblackbox/)
 ![Python](https://img.shields.io/pypi/pyversions/agentblackbox)
 [![CI](https://github.com/taku629/agentblackbox/actions/workflows/ci.yml/badge.svg)](https://github.com/taku629/agentblackbox/actions/workflows/ci.yml)
-![Coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 ---
@@ -73,9 +74,11 @@ pip install agentblackbox[dashboard]      # + web UI
 
 Requires Python 3.10+.
 
+**Release note:** PyPI's verified release is `0.2.0`; this repository's source is `0.2.2`. The quickstart below, `MockBlackBox`, and the share viewer APIs describe the source, not the older wheel. For package-specific commands and evidence, see [release parity and reviewer access](docs/REVIEWER_DEPLOYMENT.md).
+
 ---
 
-## Quickstart
+## Quickstart (current checkout)
 
 ```python
 from agentblackbox import BlackBox
@@ -93,15 +96,12 @@ sessions = BlackBox.list_sessions()
 BlackBox.replay(sessions[0].session_id)
 ```
 
-That's it. Every LLM call, tool use, cost, and error is now recorded locally.
+The decorator opens a local session. Use an SDK integration or explicit recording calls to capture individual LLM/tool events. See the [offline example](examples/reviewer_demo.py) for a runnable walkthrough.
 
 ## Cloud (Coming Soon)
 
 A hosted version with team sharing, retention, alerting, and SSO is in
-development. **It is not live yet.** If you want early access, sign up
-for the waitlist on the [landing page](https://taku629.github.io/agentblackbox/)
-and tell me what you'd want from it — I'm reading every response and the
-first 50 signups get free beta access.
+development. **It is not live yet.** The previously listed GitHub Pages landing page was unavailable during the portfolio review. Use the [recorded offline demo](docs/demo/offline-replay.gif) or [local quickstart](README.ja.md#手元でそのまま実行) instead.
 
 Until then, you can already self-host the cloud-mode dashboard yourself
 on any server you control:
@@ -124,10 +124,10 @@ with BlackBox.session("researcher", storage=remote_store) as bb:
     bb.record_tool_call("search", {"q": "ai evals"}, {"hits": 12}, 83.4)
 ```
 
-To run the dashboard in authenticated cloud mode:
+To run the dashboard with an API key for incoming event writes. The key does not protect dashboard reads; keep the dashboard on loopback or place it behind authenticated access before exposing it:
 
 ```bash
-agentblackbox dashboard --cloud
+agentblackbox dashboard --cloud --host 127.0.0.1
 ```
 
 ---
@@ -141,7 +141,7 @@ agentblackbox dashboard --cloud
 | ❌ **Error** | type, message, full stack trace, timestamp |
 
 All data is stored in a local SQLite file (`~/.agentblackbox/recordings.db`).  
-Nothing is sent to any external server.
+The default local setup does not forward records. The optional remote storage mode forwards events to your configured server.
 
 ---
 
@@ -185,8 +185,8 @@ patch_openai_agents()  # All agents recorded automatically
 ## Web Dashboard
 
 ```bash
-agentblackbox dashboard
-# → http://localhost:8765
+agentblackbox dashboard --host 127.0.0.1
+# → http://127.0.0.1:8765
 ```
 
 - **Sessions** — all runs with status, cost, duration, auto-refreshes every 30s
@@ -202,23 +202,21 @@ agentblackbox sessions                    # list all sessions
 agentblackbox replay <session_id>         # console replay
 agentblackbox export <session_id>         # JSON export
 agentblackbox share <session_id>          # share-link URL (no server)
-agentblackbox dashboard --port 8765       # web UI
+agentblackbox dashboard --host 127.0.0.1 --port 8765  # local web UI
 ```
 
 ### Share links — without a server
 
 `agentblackbox share <session_id>` gzips the full session and base64-encodes
 it into the URL fragment. There is no upload step and no account — the
-recording lives in the URL itself, which means you decide who sees it just
-by deciding who gets the link.
+recording lives in the URL itself. It is encoded, not encrypted: anyone who later obtains the link can read its contents. Only share synthetic or explicitly reviewed data.
 
 ```bash
 $ agentblackbox share 7f1c…  
 https://agentblackbox.dev/view#z=H4sIAAAA…
 ```
 
-Open the link in any browser to see a rendered timeline of LLM calls, tool
-calls, and errors. Override the host with `--base-url` or
+An available viewer renders the timeline of LLM calls, tool calls, and errors. The default hosted viewer could not be verified in the portfolio review; use the local CLI replay or the offline recording when evaluating the project. Override the host with `--base-url` or
 `AGENTBLACKBOX_SHARE_BASE_URL` if you self-host the viewer (the entire
 viewer is a single static HTML file in `site/view.html`).
 

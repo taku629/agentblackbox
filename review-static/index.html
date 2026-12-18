@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>AgentBlackBox | 記録済みデモ</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #142b44; background: #f4f7fb; line-height: 1.65; }
+    body { margin: 0; }
+    main { box-sizing: border-box; max-width: 56rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+    h1, h2 { line-height: 1.25; }
+    h1 { margin: 0.25rem 0 0.75rem; font-size: clamp(1.9rem, 6vw, 3.2rem); }
+    h2 { margin: 1.5rem 0 0.5rem; font-size: 1.25rem; }
+    p { margin: 0.5rem 0; max-width: 44rem; }
+    .label { font-weight: 700; color: #075b71; }
+    .capture { display: block; width: 100%; height: auto; border-radius: 0.65rem; margin-top: 0.75rem; }
+    .play { display: inline-block; padding: 0.55rem 0.85rem; margin: 0.65rem 0; border: 1px solid #064c62; border-radius: 0.5rem; color: #064c62; background: #fff; font-weight: 700; }
+    .play:hover { background: #e8f3f8; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #014dba; outline-offset: 3px; }
+    ol { padding-left: 1.5rem; }
+    code { overflow-wrap: anywhere; }
+    summary { cursor: pointer; font-weight: 700; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="label">読み取り専用・合成データの記録</p>
+  <h1>AgentBlackBox</h1>
+  <p>AIエージェントが途中で止まったときに、直前のモデル応答やツール失敗を記録から追い、同じ応答でテストをやり直せるPythonライブラリです。</p>
+
+  <h2>このデモで見ること</h2>
+  <ol>
+    <li>サンプルのモデル応答とツールのタイムアウトをSQLiteに記録。</li>
+    <li>モデル応答・ツール呼び出し・例外を1件ずつJSONに出力。</li>
+    <li><code>MockBlackBox</code> が記録済みのモデル応答とツール失敗を返すことを確認。</li>
+  </ol>
+  <p>入力、モデル応答、待ち時間は合成です。表示は実行時のログを読みやすい速さで再生したもので、ライブ推論ではありません。</p>
+  <a class="play" href="offline-replay.gif">記録を再生する（約15秒、GIF）</a>
+  <img class="capture" src="offline-replay.png" width="830" height="385" alt="ターミナル出力。ツールのタイムアウトで終了した記録をJSONに出力し、記録済み応答を再現できたことを示す。">
+  <details>
+    <summary>出力の要点をテキストで読む</summary>
+    <ul>
+      <li>セッションの終了状態: <code>error</code></li>
+      <li>ツール結果: <code>Simulated tool timeout</code></li>
+      <li>JSONの内訳: モデル呼び出し1件、ツール呼び出し1件、例外1件</li>
+      <li>再現テスト: 記録済みのモデル応答とツール失敗の再利用に成功</li>
+    </ul>
+  </details>
+</main>
+</body>
+</html>

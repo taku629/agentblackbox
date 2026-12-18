@@ -36,13 +36,10 @@ Out of scope:
 ## Data handling note
 
 AgentBlackBox records LLM prompts, tool arguments, and tool return
-values verbatim into a local SQLite file. **Treat this file as
+values into a local SQLite file after masking certain common credential patterns. **Treat this file as
 sensitive** — it may contain API keys, customer data, PII, or other
 secrets that flowed through your prompts.
 
-The default location (`~/.agentblackbox/recordings.db`) is created with
-user-only permissions on Unix. On Windows, ensure the file is in a
-non-shared user directory.
+The default location is `~/.agentblackbox/recordings.db`. Access depends on the host filesystem and process permissions; the SQLite storage does not enforce user-only mode itself. Keep the directory and its database/WAL files in a non-shared user location with restricted permissions.
 
-A redaction hook for sensitive substrings is on the v0.3 roadmap. If
-you need it sooner, open an issue describing your case.
+Redaction is best-effort, is not retroactive, and does not remove all sensitive data. Do not expose the local dashboard or share real JSON/URL exports without reviewing the data and access controls. Use synthetic data for public examples.
