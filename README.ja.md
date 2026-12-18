@@ -26,7 +26,11 @@ cd agentblackbox
 python examples/reviewer_demo.py
 ```
 
+マージ前にPRを試す場合は、クローン時に `-b docs/pixiv-reviewer-demo` を付けてください。
+
 Webダッシュボードは [別途インストールしてローカルで起動](README.md#web-dashboard) できます。ホスト型サービスへの登録が必要なデモではありません。
+
+**公開パッケージとの違い：** PyPIの `0.2.0` と、上のデモが対象とするリポジトリの `0.2.2` は別です。PyPI版も記録・一覧・再生・JSON出力は確認済みですが、`MockBlackBox` と共有リンクは含みません。PyPI版のダッシュボードを起動するときは `--host 127.0.0.1` を指定してください。[両バージョンの検証と公開方針](docs/REVIEWER_DEPLOYMENT.md)
 
 ## 構成と判断
 

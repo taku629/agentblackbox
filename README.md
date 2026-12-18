@@ -9,7 +9,6 @@ Replay the full run later — locally, no account.
 [![PyPI](https://img.shields.io/pypi/v/agentblackbox)](https://pypi.org/project/agentblackbox/)
 ![Python](https://img.shields.io/pypi/pyversions/agentblackbox)
 [![CI](https://github.com/taku629/agentblackbox/actions/workflows/ci.yml/badge.svg)](https://github.com/taku629/agentblackbox/actions/workflows/ci.yml)
-![Coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 ---
@@ -75,9 +74,11 @@ pip install agentblackbox[dashboard]      # + web UI
 
 Requires Python 3.10+.
 
+**Release note:** PyPI's verified release is `0.2.0`; this repository's source is `0.2.2`. The quickstart below, `MockBlackBox`, and the share viewer APIs describe the source, not the older wheel. For package-specific commands and evidence, see [release parity and reviewer access](docs/REVIEWER_DEPLOYMENT.md).
+
 ---
 
-## Quickstart
+## Quickstart (current checkout)
 
 ```python
 from agentblackbox import BlackBox
@@ -126,7 +127,7 @@ with BlackBox.session("researcher", storage=remote_store) as bb:
 To run the dashboard with an API key for incoming event writes. The key does not protect dashboard reads; keep the dashboard on loopback or place it behind authenticated access before exposing it:
 
 ```bash
-agentblackbox dashboard --cloud
+agentblackbox dashboard --cloud --host 127.0.0.1
 ```
 
 ---
@@ -184,8 +185,8 @@ patch_openai_agents()  # All agents recorded automatically
 ## Web Dashboard
 
 ```bash
-agentblackbox dashboard
-# → http://localhost:8765
+agentblackbox dashboard --host 127.0.0.1
+# → http://127.0.0.1:8765
 ```
 
 - **Sessions** — all runs with status, cost, duration, auto-refreshes every 30s
@@ -201,7 +202,7 @@ agentblackbox sessions                    # list all sessions
 agentblackbox replay <session_id>         # console replay
 agentblackbox export <session_id>         # JSON export
 agentblackbox share <session_id>          # share-link URL (no server)
-agentblackbox dashboard --port 8765       # web UI
+agentblackbox dashboard --host 127.0.0.1 --port 8765  # local web UI
 ```
 
 ### Share links — without a server
