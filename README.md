@@ -123,7 +123,7 @@ with BlackBox.session("researcher", storage=remote_store) as bb:
     bb.record_tool_call("search", {"q": "ai evals"}, {"hits": 12}, 83.4)
 ```
 
-To run the dashboard in authenticated cloud mode:
+To run the dashboard with an API key for incoming event writes. The key does not protect dashboard reads; keep the dashboard on loopback or place it behind authenticated access before exposing it:
 
 ```bash
 agentblackbox dashboard --cloud
