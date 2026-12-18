@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
@@ -13,9 +14,6 @@ from .models import ErrorRecord, LLMCall, Session, ToolCall
 DEFAULT_DB_PATH = Path.home() / ".agentblackbox" / "recordings.db"
 
 _DDL = """
-PRAGMA journal_mode=WAL;
-PRAGMA foreign_keys=ON;
-
 CREATE TABLE IF NOT EXISTS sessions (
     session_id   TEXT PRIMARY KEY,
     agent_name   TEXT NOT NULL,
@@ -88,6 +86,30 @@ CREATE INDEX IF NOT EXISTS idx_event_order_session
     ON event_order(session_id, timestamp, sequence);
 """
 
+# SQLite's journal-mode transition can report BUSY immediately while multiple
+# connections open a fresh database, even with a busy timeout on each connection.
+_WAL_RETRY_DELAYS = (0.01, 0.025, 0.05, 0.1, 0.2, 0.4)
+
+
+def _enable_wal(conn: sqlite3.Connection) -> None:
+    for attempt in range(len(_WAL_RETRY_DELAYS) + 1):
+        try:
+            if conn.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
+                conn.execute("PRAGMA journal_mode=WAL").fetchone()
+            return
+        except sqlite3.OperationalError as exc:
+            code = getattr(exc, "sqlite_errorcode", None)
+            if code is not None:
+                # Extended result codes share the lower byte with the primary code.
+                temporarily_locked = (code & 0xFF) in (5, 6)  # SQLITE_BUSY, SQLITE_LOCKED
+            else:  # sqlite_errorcode is unavailable on Python 3.10
+                temporarily_locked = str(exc).lower().startswith(
+                    ("database is locked", "database table is locked", "database schema is locked")
+                )
+            if not temporarily_locked or attempt == len(_WAL_RETRY_DELAYS):
+                raise
+            time.sleep(_WAL_RETRY_DELAYS[attempt])
+
 
 class SQLiteStorage:
     def __init__(self, db_path: Path = DEFAULT_DB_PATH) -> None:
@@ -99,11 +121,15 @@ class SQLiteStorage:
     def _conn(self) -> sqlite3.Connection:
         if not hasattr(self._local, "conn") or self._local.conn is None:
             conn = sqlite3.connect(str(self.db_path), timeout=30.0, check_same_thread=False)
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA foreign_keys=ON")
-            conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute("PRAGMA synchronous=NORMAL")
-            conn.execute("PRAGMA busy_timeout=30000")
+            try:
+                conn.row_factory = sqlite3.Row
+                conn.execute("PRAGMA busy_timeout=30000")
+                conn.execute("PRAGMA foreign_keys=ON")
+                _enable_wal(conn)
+                conn.execute("PRAGMA synchronous=NORMAL")
+            except BaseException:
+                conn.close()
+                raise
             self._local.conn = conn
         return self._local.conn
 

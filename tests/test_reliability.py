@@ -3,21 +3,28 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
 
 from agentblackbox import BlackBox
 from agentblackbox.models import LLMCall, Session, ToolCall
+from agentblackbox import storage as storage_module
 from agentblackbox.storage import SQLiteStorage
 
 
 def test_concurrent_writers_have_no_lost_events(tmp_path):
     db = tmp_path / "writers.db"
     workers, per_worker = 8, 150
+    start = Barrier(workers, timeout=10)
 
     def write(worker: int) -> None:
+        start.wait()
         with BlackBox.session(f"worker-{worker}", db_path=db) as bb:
             for number in range(per_worker):
                 bb.record_tool_call("work", {"worker": worker, "n": number}, number, 0)
@@ -30,6 +37,55 @@ def test_concurrent_writers_have_no_lost_events(tmp_path):
     assert len(sessions) == workers
     assert all(session.status == "success" for session in sessions)
     assert sum(len(store.get_tool_calls(session.session_id)) for session in sessions) == workers * per_worker
+
+def test_transient_wal_startup_lock_recovers_without_repeating_the_transition(tmp_path, monkeypatch):
+    open_db = sqlite3.connect
+    changes = []
+    delays = []
+
+    class StartupLockedConnection(sqlite3.Connection):
+        def execute(self, sql, *args, **kwargs):
+            if sql == "PRAGMA journal_mode=WAL":
+                changes.append(sql)
+                if len(changes) <= 2:
+                    raise sqlite3.OperationalError("database is locked")
+            return super().execute(sql, *args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: open_db(*a, factory=StartupLockedConnection, **kw))
+    monkeypatch.setattr(storage_module.time, "sleep", delays.append)
+    db = tmp_path / "startup.db"
+    storage = SQLiteStorage(db)
+    assert storage._conn().execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert SQLiteStorage(db)._conn().execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert len(changes) == 3
+    assert len(delays) == 2
+
+
+@pytest.mark.parametrize("message,retries", [
+    ("database is locked", len(storage_module._WAL_RETRY_DELAYS)),
+    ("disk I/O error", 0),
+])
+def test_wal_startup_does_not_hide_permanent_errors(tmp_path, monkeypatch, message, retries):
+    open_db = sqlite3.connect
+    delays = []
+    closed = []
+
+    class FailedConnection(sqlite3.Connection):
+        def execute(self, sql, *args, **kwargs):
+            if sql == "PRAGMA journal_mode=WAL":
+                raise sqlite3.OperationalError(message)
+            return super().execute(sql, *args, **kwargs)
+
+        def close(self):
+            closed.append(True)
+            return super().close()
+
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: open_db(*a, factory=FailedConnection, **kw))
+    monkeypatch.setattr(storage_module.time, "sleep", delays.append)
+    with pytest.raises(sqlite3.OperationalError, match=message):
+        SQLiteStorage(tmp_path / "startup-error.db")
+    assert len(delays) == retries
+    assert closed == [True]
 
 
 def test_async_decorator_preserves_isolated_contexts(tmp_path):
@@ -92,6 +148,7 @@ def test_process_termination_keeps_committed_data_and_discards_transaction(tmp_p
 import os, sys
 from pathlib import Path
 from agentblackbox.models import Session, ToolCall
+from agentblackbox import storage as storage_module
 from agentblackbox.storage import SQLiteStorage
 s=SQLiteStorage(Path(sys.argv[1])); s.create_session(Session('s','agent',1))
 s.insert_tool_call(ToolCall('committed','s',2,'ok',{},None,0))
