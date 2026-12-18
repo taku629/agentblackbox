@@ -35,4 +35,6 @@ agentblackbox dashboard --host 127.0.0.1 --port 8765
 
 - GitHub Pagesの旧URLは404。公開リポジトリの[メタデータ](https://api.github.com/repos/taku629/agentblackbox)は `has_pages: false` で、過去の[Pagesデプロイ記録](https://api.github.com/repos/taku629/agentblackbox/deployments)はあります。現在の公開は確認できません。
 - 共有ビューア用のカスタムドメインはブラウザで接続時にエラー。DNS、ドメイン所有、ホスティング側の紐付けは管理画面での確認が必要です。ページ到達性を前提とする案内には使いません。
-- 追加で公開する場合は、**録画と合成イベントだけの静的デモ**を別途レビューします。ランタイム、書き込みAPI、実際の記録、実際の共有URL、待機リストを公開物に入れない構成です。公開はオーナー承認後のみ。確認時は未ログインのPCとスマートフォンで、入口・画像/GIF・リンク・表示を操作します。PyPIの新しい版を出す場合も、別途ビルド・wheelスモーク・公開承認が必要です。
+- 静的な閲覧用サンプルは [`review-static/`](../review-static/) に用意しました。対象は **`index.html`、合成デモの `offline-replay.png`、合成デモの `offline-replay.gif` の3ファイルだけ**です。ブラウザから書き込みAPIや外部埋め込みには接続しません。
+- ローカル確認: リポジトリルートで `python -m http.server 8766 --bind 127.0.0.1 --directory review-static` を実行し、ブラウザで `http://127.0.0.1:8766/` を開きます。
+- 公開する場合は**オーナー承認後**、静的ホストの入力に `review-static/` だけを指定してください。リポジトリ全体、`docs/`、既存の `site/`、実データ・公開ダッシュボードは公開対象にしません。反映後は未ログインのPCとスマートフォンでURL・画像・GIFを確認します。PyPIの再公開も別途承認が必要です。
