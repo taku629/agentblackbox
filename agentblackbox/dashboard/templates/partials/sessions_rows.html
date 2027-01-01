@@ -1,6 +1,6 @@
 {% if sessions %}
   {% for s in sessions %}
-  <tr onclick="location.href='/sessions/{{ s.session_id }}'" style="cursor:pointer">
+  <tr data-href="/sessions/{{ s.session_id | urlencode }}" onclick="location.href=this.dataset.href" style="cursor:pointer">
     <td class="cell-mono" title="{{ s.session_id }}">
       {{ s.session_id_short }}<span style="color:var(--text-muted)">…</span>
     </td>

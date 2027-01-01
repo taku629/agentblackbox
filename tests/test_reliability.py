@@ -144,3 +144,53 @@ def test_corrupted_recording_fails_explicitly(tmp_path):
         pass
     else:
         raise AssertionError("corrupt JSON must not be silently replayed")
+
+
+def test_dashboard_cloud_auth_and_xss_hardening(tmp_path):
+    from fastapi.testclient import TestClient
+    from agentblackbox.dashboard.app import create_app, _not_found_html
+
+    db = tmp_path / "dash.db"
+    store = SQLiteStorage(db)
+    now = time.time_ns()
+    session_id = "s1' + alert(1) + '"
+    agent_name = "</script><script>alert(2)</script>"
+    store.create_session(Session(session_id, agent_name, now, status="success"))
+    store.insert_llm_call(LLMCall("c1", session_id, now, "m</script><img src=x>", 1, 1, "i", "o", 1.0, 0.01))
+
+    app = create_app(db_path=db, api_key="secret-key")
+    client = TestClient(app)
+
+    for path in ["/", "/api/sessions", "/analytics", f"/sessions/{session_id}", f"/sessions/{session_id}/export"]:
+        assert client.get(path).status_code == 401, path
+
+    headers = {"X-Api-Key": "secret-key"}
+    analytics_resp = client.get("/analytics", headers=headers)
+    assert analytics_resp.status_code == 200
+    assert "</script><script>alert(2)</script>" not in analytics_resp.text
+    assert "\\u003c/script\\u003e" in analytics_resp.text
+
+    rows_resp = client.get("/api/sessions", headers=headers)
+    assert rows_resp.status_code == 200
+    assert "onclick=\"location.href='/sessions/" not in rows_resp.text
+    assert "this.dataset.href" in rows_resp.text
+    assert "s1%27" in rows_resp.text
+
+    export_resp = client.get(f"/sessions/{session_id}/export", headers=headers)
+    assert export_resp.status_code == 200
+    assert "'" not in export_resp.headers["content-disposition"]
+    assert "session_s1al.json" in export_resp.headers["content-disposition"]
+
+    assert "<script>" not in _not_found_html("<script>alert(3)</script>")
+
+
+def test_privacy_redacts_hyphenated_sk_and_extended_sensitive_keys():
+    from agentblackbox.privacy import redact
+
+    assert redact("key sk-proj-1234567890abcdef") == "key [REDACTED]"
+    assert redact({"private_key": "abc"}) == {"private_key": "[REDACTED]"}
+    assert redact({"token": "abc"}) == {"token": "[REDACTED]"}
+    assert redact({"auth_token": "abc"}) == {"auth_token": "[REDACTED]"}
+    assert redact({"secret_key": "abc"}) == {"secret_key": "[REDACTED]"}
+    assert redact({"x-api-key": "abc"}) == {"x-api-key": "[REDACTED]"}
+    assert redact({"input_tokens": 42}) == {"input_tokens": 42}

@@ -7,11 +7,12 @@ from typing import Any
 REDACTED = "[REDACTED]"
 _SENSITIVE_KEY = re.compile(
     r"(^|[_-])(api[_-]?key|authorization|auth|access[_-]?token|refresh[_-]?token|"
+    r"auth[_-]?token|token|private[_-]?key|secret[_-]?key|aws[_-]?secret[_-]?access[_-]?key|"
     r"password|passwd|secret|client[_-]?secret|cookie|set[_-]?cookie)([_-]|$)", re.I
 )
 _VALUE_PATTERNS = (
     re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}"),
-    re.compile(r"\b(?:sk|abx)_[A-Za-z0-9_-]{8,}\b"),
+    re.compile(r"\b(?:sk|abx)[-_][A-Za-z0-9_-]{8,}\b"),
 )
 
 
