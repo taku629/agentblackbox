@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import html
 import sqlite3
 import time
 from datetime import datetime, timedelta
@@ -48,7 +49,7 @@ def create_app(db_path: Optional[Path] = None, api_key: Optional[str] = None) ->
 
     # ── Screen 1: Sessions list ──────────────────────────────────────────
 
-    @app.get("/", response_class=HTMLResponse)
+    @app.get("/", response_class=HTMLResponse, dependencies=[Depends(auth)])
     async def sessions_page(
         request: Request,
         agent_name: str = "",
@@ -64,7 +65,7 @@ def create_app(db_path: Optional[Path] = None, api_key: Optional[str] = None) ->
             "filters": filters,
         })
 
-    @app.get("/api/sessions", response_class=HTMLResponse)
+    @app.get("/api/sessions", response_class=HTMLResponse, dependencies=[Depends(auth)])
     async def api_sessions(
         request: Request,
         agent_name: str = "",
@@ -79,34 +80,35 @@ def create_app(db_path: Optional[Path] = None, api_key: Optional[str] = None) ->
 
     # ── Screen 2: Session detail ─────────────────────────────────────────
 
-    @app.get("/sessions/{session_id}", response_class=HTMLResponse)
+    @app.get("/sessions/{session_id}", response_class=HTMLResponse, dependencies=[Depends(auth)])
     async def session_detail(request: Request, session_id: str):
         detail = db.get_session_detail(session_id)
         if not detail:
             return HTMLResponse(_not_found_html("Session not found"), status_code=404)
         return templates.TemplateResponse(request, "session_detail.html", detail)
 
-    @app.get("/sessions/{session_id}/export")
+    @app.get("/sessions/{session_id}/export", dependencies=[Depends(auth)])
     async def export_session(session_id: str):
         data = db.export_session_json(session_id)
         if data is None:
             return Response("Session not found", status_code=404)
+        safe_id = "".join(ch for ch in session_id[:8] if ch.isalnum() or ch in "-_") or "export"
         return Response(
             content=json.dumps(data, ensure_ascii=False, indent=2, default=str),
             media_type="application/json",
-            headers={"Content-Disposition": f'attachment; filename="session_{session_id[:8]}.json"'},
+            headers={"Content-Disposition": f'attachment; filename="session_{safe_id}.json"'},
         )
 
     # ── Screen 3: Analytics ──────────────────────────────────────────────
 
-    @app.get("/analytics", response_class=HTMLResponse)
+    @app.get("/analytics", response_class=HTMLResponse, dependencies=[Depends(auth)])
     async def analytics_page(request: Request, period: str = "7d"):
         if period not in ("24h", "7d", "30d"):
             period = "7d"
         analytics = db.get_analytics_data(period)
         return templates.TemplateResponse(request, "analytics.html", {
             "period": period,
-            "analytics_json": json.dumps(analytics),
+            "analytics_json": _safe_script_json(analytics),
             "analytics": analytics,
         })
 
@@ -458,5 +460,17 @@ def _pretty_json(value) -> str:
         return str(value)
 
 
+def _safe_script_json(value: object) -> str:
+    return (
+        json.dumps(value)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
 def _not_found_html(msg: str) -> str:
-    return f'<html><body style="background:#0f1117;color:#e2e8f0;font-family:system-ui;padding:40px"><h1>{msg}</h1><a href="/" style="color:#6366f1">← Back</a></body></html>'
+    safe_msg = html.escape(msg)
+    return f'<html><body style="background:#0f1117;color:#e2e8f0;font-family:system-ui;padding:40px"><h1>{safe_msg}</h1><a href="/" style="color:#6366f1">← Back</a></body></html>'
